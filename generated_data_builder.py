@@ -1571,66 +1571,60 @@ def listing_loot_tables(temp):
             write_tbl_md(os.path.join(temp, 'lists/loot_tables', name_dp(name, dpn)+'.md'), head_tbl, lines_tbl)
 
 def listing_worldgens(temp):
+    def biomes_mobs(path, src):
+        lines = []
+        dic = {}
+        j = src.get('attributes', {}).get(namespace('gameplay/natural_mob_spawns'), {})
+        if j:
+            j = j.get('argument', j).get('spawns_by_category', {})
+        else:
+            j = src.get('spawners', {})
+        
+        for k,v in j.items():
+            if not v:
+                continue
+            dic[k] = sorted(v, key=lambda x: x['type'])
+            for e in v:
+                lines.append(e['type'])
+        
+        if not lines:
+            lines.append('[]')
+        
+        write_json(os.path.join(temp, 'lists/worldgen/biome/mobs', path+'.json'), dic, sort_keys=True)
+        write_lines(os.path.join(temp, 'lists/worldgen/biome/mobs', path+'.txt'), sorted(set(lines)))
+    
+    def biomes_features(path, src):
+        lines = []
+        for v in src.get('features', []):
+            if lines is None:
+                break
+            if isinstance(v, str):
+                lines.append(namespace(v))
+            elif isinstance(v, list):
+                if not v:
+                    lines.append('[]')
+                for e in v:
+                    if not isinstance(e, str):
+                        lines = None
+                        break
+                    lines.append(namespace(e))
+            
+            if lines is None:
+                break
+            lines.append('')
+        
+        strip_list(lines)
+        if not lines:
+            lines.append('[]')
+        
+        write_lines(os.path.join(temp, 'lists/worldgen/biome/features', path+'.txt'), lines)
+    
     def biomes_list(dir):
-        no_features = False
         for path in glob.iglob('**/*.json', root_dir=dir, recursive=True):
             src = read_json(os.path.join(dir, path))
             path = filename(path)
-            
-            lines = []
-            dic = defaultdict(list)
-            j = src.get('attributes', {}).get(namespace('gameplay/natural_mob_spawns'), {})
-            if j:
-                j = j.get('argument', j).get('spawns_by_category', {})
-            else:
-                j = src.get('spawners', {})
-            
-            for k,v in j.items():
-                for e in v:
-                    lines.append(e['type'])
-                    dic[k].append(e)
-            
-            if not lines:
-                lines.append('[]')
-            
-            dic = {k:sorted(dic[k], key=lambda x: x['type']) for k in dic}
-            lines = sorted(set(lines))
-            write_json(os.path.join(temp, 'lists/worldgen/biome/mobs', path+'.json'), dic, sort_keys=True)
-            write_lines(os.path.join(temp, 'lists/worldgen/biome/mobs', path+'.txt'), lines)
-            
-            lines = []
-            for v in src.get('features', []):
-                if lines is None or no_features:
-                    break
-                if isinstance(v, str):
-                    lines.append(namespace(v))
-                elif isinstance(v, list):
-                    if not v:
-                        lines.append('[]')
-                    for e in v:
-                        if not isinstance(e, str):
-                            lines = None
-                            break
-                        lines.append(namespace(e))
-                
-                if lines is None:
-                    break
-                lines.append('')
-            
-            if lines is None or no_features:
-                # special case when features was inline dict definition
-                # remove the features folder
-                no_features = True
-                path = os.path.join(temp, 'lists/worldgen/biome/features')
-                if os.path.exists(path):
-                    import shutil
-                    shutil.rmtree(path)
-            else:
-                strip_list(lines)
-                if not lines:
-                    lines.append('[]')
-                
-                write_lines(os.path.join(temp, 'lists/worldgen/biome/features', path+'.txt'), lines)
+            biomes_mobs(path, src)
+            biomes_features(path, src)
     
     lst_dimension = set()
     lst_dpe = get_datapacks_entrys(temp)
